@@ -20,6 +20,12 @@ window.FAMILY_HUB_CONFIG = {
   // FAMILY_PIN_HASH가 비어 있으면 FAMILY_PIN 문자열을 그대로 비교합니다.
   FAMILY_PIN: '',
   FAMILY_PIN_HASH: 'e708a2b1cdcacd71108a7b81ba9f2053f48961cac1007c0f73f90419447e3c6f',
+  MEMBER_PIN_HASHES: {
+    dad:        'e708a2b1cdcacd71108a7b81ba9f2053f48961cac1007c0f73f90419447e3c6f',
+    mom:        'f52fb4adb5575fb53596c4d48b516a97587f4531a932dcffc758ab11e186b489',
+    hyeonseong: 'b65c3a9ad160ee8ae2a20480e78a785c3394ad121a4d0814c908b3e7ece68aec',
+    maknae:     '1e48e5c630a9c0680570a8cccc236309e94f01dcd7fd17f68c3d33006bbec7e0'
+  },
 
   // ── 새 데이터 확인 주기(ms) — Supabase 모드에서만 동작 ──
   POLL_MS: 5000,

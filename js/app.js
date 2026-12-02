@@ -243,7 +243,26 @@
       return Promise.resolve('plain:' + pin);
     }
   }
+  function matchMemberByHash(h) {
+    if (!h) return null;
+    const map = CFG.MEMBER_PIN_HASHES;
+    if (map) {
+      for (const k of Object.keys(map)) {
+        if (map[k] === h && validMemberId(k)) return k;
+      }
+      return null;
+    }
+    return null;
+  }
   async function isUnlocked() {
+    if (CFG.MEMBER_PIN_HASHES) {
+      const saved = localStorage.getItem(UNLOCK_KEY);
+      const m = matchMemberByHash(saved);
+      if (!m) return false;
+      state.profile = m;
+      try { localStorage.setItem(ME_KEY, m); } catch (e2) { /* 무시 */ }
+      return true;
+    }
     if (!CFG.FAMILY_PIN_HASH && !CFG.FAMILY_PIN) return true;
     const saved = localStorage.getItem(UNLOCK_KEY);
     if (!saved) return false;
@@ -251,9 +270,11 @@
     return saved === expected;
   }
   async function verifyPin(pin) {
-    if (CFG.FAMILY_PIN_HASH) return (await pinHash(pin)) === CFG.FAMILY_PIN_HASH;
-    if (CFG.FAMILY_PIN) return pin === String(CFG.FAMILY_PIN);
-    return true;
+    const h = await pinHash(pin);
+    if (CFG.MEMBER_PIN_HASHES) return matchMemberByHash(h);
+    if (CFG.FAMILY_PIN_HASH) return h === CFG.FAMILY_PIN_HASH ? state.profile : null;
+    if (CFG.FAMILY_PIN) return pin === String(CFG.FAMILY_PIN) ? state.profile : null;
+    return state.profile;
   }
   async function onGateSubmit(e) {
     e.preventDefault();
@@ -261,9 +282,14 @@
     const err = $('#gateErr');
     const pin = (input.value || '').trim();
     if (!pin) return;
-    if (await verifyPin(pin)) {
+    const matched = await verifyPin(pin);
+    if (matched) {
       const h = await pinHash(pin);
-      try { localStorage.setItem(UNLOCK_KEY, h); } catch (e2) { /* 무시 */ }
+      state.profile = matched;
+      try {
+        localStorage.setItem(UNLOCK_KEY, h);
+        localStorage.setItem(ME_KEY, matched);
+      } catch (e2) { /* 무시 */ }
       err.hidden = true;
       $('#gate').hidden = true;
       $('#app').hidden = false;
