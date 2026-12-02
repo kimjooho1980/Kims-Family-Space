@@ -779,7 +779,6 @@
     return '' +
       '<div class="page-head"><div><h1>가족 톡</h1><p>' + MEMBERS.length + '명이 함께 이야기해요</p></div>' +
         '<button type="button" class="icon-btn" data-action="open-settings" aria-label="설정">⚙️</button></div>' +
-      '<div class="profile-bar chat-profiles">' + allMembers().map(profileChip).join('') + '</div>' +
       '<div class="chat-box"><div class="chat-list" id="chatList">' +
         (groups.length ? groups.map(chatGroup).join('') : emptyState('💬', '아직 대화가 없어요', '첫 마디를 남겨 보세요.')) +
       '</div></div>' +
@@ -1074,8 +1073,6 @@
         '<div class="sheet-body">' +
           '<label class="field"><span>제목</span><input name="title" required maxlength="60" placeholder="예) 이번 주말 할머니 댁 방문" value="' + (editing ? esc(n.title) : '') + '"></label>' +
           '<label class="field"><span>내용</span><textarea name="body" rows="4" maxlength="500" placeholder="가족에게 알릴 내용을 적어 주세요">' + (editing ? esc(n.body) : '') + '</textarea></label>' +
-          '<label class="field"><span>작성자</span><select name="author">' + allMembers().map((m) =>
-            '<option value="' + m.id + '"' + (m.id === (editing ? n.author : state.profile) ? ' selected' : '') + '>' + m.emoji + ' ' + esc(m.name) + '</option>').join('') + '</select></label>' +
           '<label class="check-row"><input type="checkbox" name="pinned" value="1"' + (!editing || n.pinned ? ' checked' : '') + '><span>맨 위에 고정하기</span></label>' +
           '<button type="submit" class="btn-primary full">' + (editing ? '수정 저장' : '공지 올리기') + '</button>' +
         '</div>' +
@@ -1156,8 +1153,6 @@
             '<span class="cat-emoji">' + c.emoji + '</span><b>' + c.label + '</b></label>').join('') + '</div>' +
           '<label class="field"><span>제목</span><input name="title" required maxlength="60" placeholder="예) 이번 주말 한강 나들이"></label>' +
           '<label class="field"><span>설명 (선택)</span><textarea name="description" rows="3" maxlength="300" placeholder="왜 하고 싶은지 적어 주세요"></textarea></label>' +
-          '<label class="field"><span>작성자</span><select name="author">' + allMembers().map((m) =>
-            '<option value="' + m.id + '"' + (m.id === state.profile ? ' selected' : '') + '>' + m.emoji + ' ' + esc(m.name) + '</option>').join('') + '</select></label>' +
           '<button type="submit" class="btn-primary full">올리기</button>' +
         '</div>' +
       '</form>', 'wish-add');
@@ -1348,10 +1343,11 @@
     const data = formData(f);
     if (!data.title) return;
     const editId = f.getAttribute('data-id');
+    const existing = editId ? state.notices.filter((x) => x.id === editId)[0] : null;
     const payload = {
       title: data.title,
       body: data.body || '',
-      author: data.author || state.profile,
+      author: existing ? existing.author : state.profile,
       pinned: !!data.pinned
     };
     busy(f, true);
@@ -1508,7 +1504,7 @@
         category: data.category || 'food',
         title: data.title,
         description: data.description || '',
-        author: data.author || state.profile,
+        author: state.profile,
         likes: [],
         comments: [],
         done: false
