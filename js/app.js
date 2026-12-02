@@ -22,6 +22,10 @@
   const NAMES_KEY = 'familyhub.names.v1';
   const ME_KEY = 'familyhub.me.v1';
   const UNLOCK_KEY = 'familyhub.unlock.v1';
+  const SEEN_KEY = 'familyhub.seen.v1';
+  const PUSH_BANNER_KEY = 'familyhub.pushbanner.v1';
+  const UNREAD_TABS = ['chat', 'wishes', 'home', 'schedule'];
+  const PUSH_LANDING_URL = 'https://kimjooho1980.github.io/Kims-Family-Space/';
 
   /* ---------------- 상태 ---------------- */
   const now0 = new Date();
@@ -48,6 +52,12 @@
     booted: false,
     storageWarning: ''
   };
+
+  /* 알림·배지 상태 (탭별 마지막으로 본 시각은 localStorage에 저장) */
+  let seen = readSeen();
+  let swReg = null;
+  let lastBadge = -1;
+  const pushState = { supported: false, permission: 'default', subscribed: false, busy: false, msg: '' };
 
   /* ---------------- 유틸 ---------------- */
   const $ = (sel) => document.querySelector(sel);
@@ -180,6 +190,11 @@
     if (gateForm) gateForm.addEventListener('submit', onGateSubmit);
     setupViewportFix();
 
+    /* 푸시 알림을 받으려면 서비스 워커가 먼저 살아 있어야 합니다. */
+    if (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+      registerSW();
+    }
+
     if (await isUnlocked()) {
       $('#gate').hidden = true;
       $('#app').hidden = false;
@@ -305,8 +320,304 @@
     return JSON.stringify([state.messages, state.events, state.wishes, state.notices, state.statuses, state.academy]);
   }
 
+  /* ---------------- 읽지 않은 글 배지 ---------------- */
+  /* 탭별 '마지막으로 본 시각'만 이 기기에 저장합니다.
+     처음 연 기기에서는 지금 시각으로 시작해, 원래 있던 글까지
+     모두 새 글로 보이지 않게 합니다. */
+  function readSeen() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(SEEN_KEY)); } catch (e) { raw = null; }
+    const nowISO = new Date().toISOString();
+    const out = {};
+    let changed = false;
+    UNREAD_TABS.forEach((k) => {
+      if (raw && raw[k]) out[k] = String(raw[k]);
+      else { out[k] = nowISO; changed = true; }
+    });
+    if (changed) writeSeen(out);
+    return out;
+  }
+  function writeSeen(map) {
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(map)); } catch (e) { /* 저장 못 해도 동작 */ }
+  }
+  function markSeen(tab) {
+    if (UNREAD_TABS.indexOf(tab) < 0) return;
+    seen[tab] = new Date().toISOString();
+    writeSeen(seen);
+  }
+  function unreadCounts() {
+    const me = state.profile;
+    const fresh = (iso, tab) => new Date(iso || 0).getTime() > new Date(seen[tab] || 0).getTime();
+    return {
+      chat: state.messages.filter((m) => m.author !== me && fresh(m.created_at, 'chat')).length,
+      wishes: state.wishes.filter((w) => w.author !== me && fresh(w.created_at, 'wishes')).length,
+      home: state.notices.filter((n) => n.author !== me && fresh(n.created_at, 'home')).length,
+      schedule: state.events.filter((e) => e.member !== me && fresh(e.created_at, 'schedule')).length
+    };
+  }
+  function renderBadges() {
+    const counts = unreadCounts();
+    const total = counts.chat + counts.wishes + counts.home + counts.schedule;
+    $$('.tabbar [data-tab], .side-nav [data-tab]').forEach((btn) => {
+      const n = counts[btn.getAttribute('data-tab')] || 0;
+      const label = btn.getAttribute('data-label') || btn.textContent.trim();
+      if (!btn.getAttribute('data-label')) btn.setAttribute('data-label', label);
+      let badge = btn.querySelector('.nav-badge');
+      if (n > 0) {
+        if (!badge) {
+          badge = document.createElement('b');
+          badge.className = 'nav-badge';
+          btn.appendChild(badge);
+        }
+        badge.textContent = n > 99 ? '99+' : String(n);
+        btn.classList.add('has-unread');
+        btn.setAttribute('aria-label', label + ' · 새 글 ' + n + '개');
+      } else {
+        if (badge) badge.remove();
+        btn.classList.remove('has-unread');
+        btn.setAttribute('aria-label', label);
+      }
+    });
+    syncAppBadge(total);
+    return total;
+  }
+  /* 홈 화면 아이콘 배지(Badging API)는 지원하는 환경에서만 조용히 동작합니다. */
+  function syncAppBadge(total) {
+    if (total === lastBadge) return;
+    lastBadge = total;
+    try {
+      if (total > 0) {
+        if (typeof navigator.setAppBadge === 'function') {
+          const p = navigator.setAppBadge(total);
+          if (p && p.catch) p.catch(() => {});
+        }
+      } else {
+        if (typeof navigator.clearAppBadge === 'function') {
+          const p = navigator.clearAppBadge();
+          if (p && p.catch) p.catch(() => {});
+        }
+        const ctrl = navigator.serviceWorker && navigator.serviceWorker.controller;
+        if (ctrl) ctrl.postMessage({ type: 'clear-badge' });
+      }
+    } catch (e) { /* 배지 미지원 */ }
+  }
+
+  /* ---------------- 웹 푸시 ---------------- */
+  function isStandalone() {
+    try {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    } catch (e) { return false; }
+  }
+  function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent); }
+  function pushSupported() {
+    return 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined';
+  }
+  async function registerSW() {
+    if (!('serviceWorker' in navigator)) return null;
+    try {
+      swReg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      return swReg;
+    } catch (e) { return null; }
+  }
+  async function getReg() {
+    if (swReg) return swReg;
+    try {
+      const r = await navigator.serviceWorker.getRegistration('./');
+      if (r) { swReg = r; return r; }
+    } catch (e) { /* 아래에서 새로 등록 */ }
+    return await registerSW();
+  }
+  function urlBase64ToUint8Array(value) {
+    const pad = '='.repeat((4 - (value.length % 4)) % 4);
+    const base64 = (value + pad).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = window.atob(base64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function pushBannerDismissed() {
+    try { return localStorage.getItem(PUSH_BANNER_KEY) === 'off'; } catch (e) { return false; }
+  }
+  function pushBannerHTML() {
+    if (pushBannerDismissed() || !pushSupported()) return '';
+    if (!isStandalone() || Notification.permission !== 'default') return '';
+    return '<div class="push-banner">' +
+      '<p>🔔 <b>새 글 알림</b>을 켜면 가족이 글을 올릴 때 바로 알 수 있어요.</p>' +
+      '<button type="button" class="btn-primary sm" data-action="enable-push">켜기</button>' +
+      '<button type="button" class="banner-x" data-action="dismiss-push-banner" aria-label="안내 닫기">✕</button>' +
+      '</div>';
+  }
+  function pushSectionHTML() {
+    const badgeOk = typeof navigator.setAppBadge === 'function';
+    let status = '꺼짐';
+    let tone = '';
+    if (!pushState.supported) { status = '이 브라우저는 미지원'; tone = 'off'; }
+    else if (pushState.permission === 'denied') { status = '차단됨'; tone = 'off'; }
+    else if (pushState.subscribed) { status = '켜짐'; tone = 'on'; }
+
+    let html = '<h3 class="sub-h">🔔 푸시 알림 & 배지</h3>' +
+      '<div class="kv"><span>알림</span><b class="push-state ' + tone + '">' + status + '</b></div>' +
+      '<div class="kv"><span>홈 화면 배지</span><b>' + (badgeOk ? '지원' : '미지원') + '</b></div>';
+
+    if (isIOS() && !isStandalone()) {
+      html += '<p class="push-guide">아이폰에서는 \'홈 화면에 추가\'로 연 앱에서만 알림을 켤 수 있어요.</p>';
+    }
+
+    if (!pushState.supported) {
+      html += '<p class="muted small">이 브라우저에서는 웹 푸시를 쓸 수 없어요. 탭 배지는 그대로 동작합니다.</p>';
+    } else if (pushState.permission === 'denied') {
+      html += '<p class="muted small">브라우저 설정에서 이 사이트의 알림을 허용한 뒤 다시 시도해 주세요.</p>';
+    } else if (pushState.subscribed) {
+      html += '<button type="button" class="btn-ghost full" data-action="disable-push"' + (pushState.busy ? ' disabled' : '') + '>알림 끄기</button>';
+    } else {
+      html += '<button type="button" class="btn-primary full" data-action="enable-push"' + (pushState.busy ? ' disabled' : '') + '>🔔 새 글 알림 켜기</button>';
+    }
+
+    if (pushState.msg) html += '<p class="push-msg">' + esc(pushState.msg) + '</p>';
+    html += '<p class="muted small">새 글이 올라오면 알림이 오고, 앱 아이콘에 안 읽은 글 숫자가 표시돼요. 알림을 켜지 않아도 탭 배지는 항상 동작합니다.</p>';
+    return html;
+  }
+  function updatePushSection() {
+    const el = document.getElementById('pushSection');
+    if (el) el.innerHTML = pushSectionHTML();
+  }
+  async function refreshPushState() {
+    pushState.supported = pushSupported();
+    if (typeof Notification !== 'undefined') pushState.permission = Notification.permission || 'default';
+    if (pushState.supported) {
+      try {
+        const reg = await getReg();
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        pushState.subscribed = !!sub;
+      } catch (e) { pushState.subscribed = false; }
+    }
+    updatePushSection();
+  }
+  async function saveSubscriptionRow(row) {
+    if (Store.mode !== 'supabase') return false;
+    try { await Store.savePushSubscription(row); return true; }
+    catch (err) { console.warn('push subscription save failed', err); return false; }
+  }
+  async function deleteSubscriptionRow(endpoint) {
+    if (Store.mode !== 'supabase') return false;
+    try { await Store.deletePushSubscription(endpoint); return true; }
+    catch (err) { console.warn('push subscription delete failed', err); return false; }
+  }
+  async function enablePush() {
+    if (pushState.busy) return;
+    pushState.busy = true;
+    pushState.msg = '';
+    updatePushSection();
+    try {
+      if (!pushSupported()) {
+        pushState.msg = '이 브라우저에서는 알림을 켤 수 없어요.';
+        return;
+      }
+      if (isIOS() && !isStandalone()) {
+        pushState.msg = "아이폰에서는 '홈 화면에 추가'로 연 앱에서만 알림을 켤 수 있어요.";
+        toast("아이폰은 '홈 화면에 추가' 후 알림을 켤 수 있어요");
+        return;
+      }
+      if (!CFG.VAPID_PUBLIC_KEY) {
+        pushState.msg = '알림 키가 아직 설정되지 않았어요.';
+        return;
+      }
+      let perm = Notification.permission;
+      if (perm === 'default') perm = await Notification.requestPermission();
+      pushState.permission = perm;
+      if (perm !== 'granted') {
+        pushState.msg = perm === 'denied'
+          ? '알림이 차단되어 있어요. 브라우저 설정에서 허용해 주세요.'
+          : '알림 권한을 허용하지 않아 알림을 켜지 못했어요.';
+        toast('알림 권한이 필요해요');
+        return;
+      }
+      const reg = await getReg();
+      if (!reg) {
+        pushState.msg = '알림을 준비하지 못했어요. 새로고침 후 다시 시도해 주세요.';
+        return;
+      }
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(CFG.VAPID_PUBLIC_KEY)
+        });
+      }
+      const json = sub.toJSON ? sub.toJSON() : {};
+      const keys = json.keys || {};
+      const saved = await saveSubscriptionRow({
+        endpoint: sub.endpoint,
+        p256dh: keys.p256dh || '',
+        auth: keys.auth || '',
+        member: state.profile
+      });
+      pushState.subscribed = true;
+      pushState.msg = saved
+        ? '이제 가족이 글을 올리면 알림과 아이콘 배지가 표시돼요.'
+        : '이 기기에서는 알림을 켰어요. 알림 서버(푸시 발송 함수)가 아직 준비되지 않아 실제 알림은 그 뒤에 도착해요.';
+      toast('알림을 켰어요 🔔');
+    } catch (err) {
+      console.error(err);
+      pushState.msg = '알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.';
+    } finally {
+      pushState.busy = false;
+      updatePushSection();
+      render();
+    }
+  }
+  async function disablePush() {
+    if (pushState.busy) return;
+    pushState.busy = true;
+    pushState.msg = '';
+    updatePushSection();
+    try {
+      const reg = await getReg();
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (sub) {
+        const endpoint = sub.endpoint;
+        try { await sub.unsubscribe(); } catch (e) { /* 무시 */ }
+        await deleteSubscriptionRow(endpoint);
+      }
+      pushState.subscribed = false;
+      pushState.msg = '알림을 껐어요.';
+      toast('알림을 껐어요');
+    } catch (err) {
+      console.error(err);
+      pushState.msg = '알림을 끄지 못했어요. 잠시 후 다시 시도해 주세요.';
+    } finally {
+      pushState.busy = false;
+      updatePushSection();
+      render();
+    }
+  }
+  function dismissPushBanner() {
+    try { localStorage.setItem(PUSH_BANNER_KEY, 'off'); } catch (e) { /* 무시 */ }
+    render();
+  }
+  /* 새 글을 올린 뒤 다른 가족에게 푸시를 보냅니다.
+     Edge Function이 아직 없어도 글 저장은 그대로 진행되도록 조용히 넘깁니다. */
+  function notifyFamily(title, body, tag) {
+    if (Store.mode !== 'supabase') return;
+    const base = String(CFG.SUPABASE_URL || '').replace(/\/+$/, '');
+    if (!base || !CFG.VAPID_PUBLIC_KEY) return;
+    try {
+      const p = fetch(base + '/functions/v1/send-push', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: CFG.SUPABASE_ANON_KEY,
+          Authorization: 'Bearer ' + CFG.SUPABASE_ANON_KEY
+        },
+        body: JSON.stringify({ senderMember: state.profile, title: title, body: body, tag: tag })
+      });
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* 알림 서버가 없어도 무시 */ }
+  }
+
   /* ---------------- 렌더 ---------------- */
   function render() {
+    markSeen(state.tab);
     updateChrome();
     const view = $('#view');
     if (!view) return;
@@ -342,6 +653,7 @@
       b.classList.toggle('active', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    renderBadges();
   }
 
   function switchTab(tab) {
@@ -393,6 +705,8 @@
         '<div class="hero-family">' + allMembers().map((m) => '<span class="hero-av" style="--c:' + m.color + ';--bg:' + m.soft + '">' + m.emoji + '</span>').join('') +
           '<span class="hero-family-text">우리 가족 4명</span></div>' +
       '</section>' +
+
+      pushBannerHTML() +
 
       '<section class="card">' +
         '<div class="sec-head"><h2>오늘의 일정</h2><span class="count-pill">' + items.length + '</span>' +
@@ -745,7 +1059,10 @@
         '<h3 class="sub-h">보안</h3>' +
         '<p class="muted small">가족 암호는 <code>js/config.js</code>의 <code>FAMILY_PIN</code> / <code>FAMILY_PIN_HASH</code>에서 바꿀 수 있어요. 이 기기에서 잠그면 다시 암호를 물어봅니다.</p>' +
         '<button type="button" class="btn-soft full" data-action="lock-app">이 기기 잠그기</button>' +
+
+        '<section id="pushSection">' + pushSectionHTML() + '</section>' +
       '</div>', 'settings');
+    refreshPushState();
   }
 
   function openNoticeModal(id) {
@@ -924,6 +1241,9 @@
       case 'del-wish': delWish(id); break;
       case 'lock-app': lockApp(); break;
       case 'reset-demo': resetDemo(); break;
+      case 'enable-push': enablePush(); break;
+      case 'disable-push': disablePush(); break;
+      case 'dismiss-push-banner': dismissPushBanner(); break;
       default: break;
     }
   });
@@ -980,6 +1300,7 @@
       state.chatOpen = null;
       state.scrollChat = true;
       render();
+      notifyFamily(memberName(state.profile), text.slice(0, 90), 'chat');
     } catch (err) {
       console.error(err);
       state.draft = text;
@@ -1044,6 +1365,7 @@
         const saved = await Store.insert('notices', payload);
         state.notices.push(saved);
         toast('공지를 올렸어요');
+        notifyFamily('📌 새 공지 — ' + data.title, memberName(payload.author) + ' 님이 올렸어요', 'home');
       }
       closeModal();
       if (state.tab !== 'home') state.tab = 'home';
@@ -1107,6 +1429,9 @@
       closeModal();
       render();
       toast('일정을 추가했어요');
+      notifyFamily('📅 새 일정 — ' + data.title,
+        dateLabel(saved.event_date) + (saved.event_time ? ' ' + fmtTime(saved.event_time) : '') + ' · ' + memberName(saved.member),
+        'schedule');
     } catch (err) { console.error(err); toast('일정을 추가하지 못했어요'); }
     finally { busy(f, false); }
   }
@@ -1193,6 +1518,7 @@
       closeModal();
       render();
       toast('위시보드에 올렸어요 ✨');
+      notifyFamily('✨ 새 위시 — ' + data.title, memberName(saved.author || state.profile) + ' 님이 올렸어요', 'wishes');
     } catch (err) { console.error(err); toast('올리지 못했어요'); }
     finally { busy(f, false); }
   }

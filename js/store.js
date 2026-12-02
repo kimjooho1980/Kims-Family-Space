@@ -266,6 +266,37 @@
       return true;
     },
 
+    /* ---------- 웹 푸시 구독 (family_push_subscriptions) ---------- */
+    /* endpoint 기준 upsert — 같은 기기에서 다시 켜면 한 줄만 남습니다. */
+    async savePushSubscription(sub) {
+      if (this.mode !== 'supabase') return null;
+      const row = {
+        endpoint: sub.endpoint,
+        p256dh: sub.p256dh,
+        auth: sub.auth,
+        member: sub.member || 'family',
+        updated_at: new Date().toISOString()
+      };
+      const rows = await sb('family_push_subscriptions?on_conflict=endpoint', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify(row)
+      });
+      return Array.isArray(rows) ? rows[0] : rows;
+    },
+
+    async deletePushSubscription(endpoint) {
+      if (this.mode !== 'supabase') return false;
+      await sb('family_push_subscriptions?endpoint=eq.' + encodeURIComponent(endpoint), { method: 'DELETE' });
+      return true;
+    },
+
+    async listPushSubscriptions() {
+      if (this.mode !== 'supabase') return [];
+      const rows = await sb('family_push_subscriptions?select=*');
+      return Array.isArray(rows) ? rows : [];
+    },
+
     /* 데모 데이터를 처음 상태로 되돌립니다(로컬 모드 전용). */
     resetLocal() {
       localStorage.removeItem(LOCAL_KEY);
