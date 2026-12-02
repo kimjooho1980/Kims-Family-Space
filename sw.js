@@ -28,7 +28,7 @@ self.addEventListener('push', function (event) {
     try { data = { body: event.data ? event.data.text() : '' }; } catch (e2) { data = {}; }
   }
 
-  var title = data.title || '우리 가족';
+  var title = data.title || '현남매네';
   var body = data.body || '새 소식이 도착했어요.';
   var tag = data.tag || 'family-hub';
   var url = data.url || './';

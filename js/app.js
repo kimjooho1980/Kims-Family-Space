@@ -708,7 +708,7 @@
         '<div class="hero-deco a"></div><div class="hero-deco b"></div>' +
         '<div class="hero-top"><span class="hero-date">' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + WEEK_FULL[now.getDay()] + '</span>' +
           '<span class="hero-emoji">' + g.emoji + '</span></div>' +
-        '<h1>' + g.word + ', 우리 가족!</h1>' +
+        '<h1>' + g.word + ', 현남매네!</h1>' +
         '<p>' + heroLine() + '</p>' +
         '<div class="hero-family">' + allMembers().map((m) => '<span class="hero-av" style="--c:' + m.color + ';--bg:' + m.soft + '">' + m.emoji + '</span>').join('') +
           '<span class="hero-family-text">우리 가족 4명</span></div>' +
