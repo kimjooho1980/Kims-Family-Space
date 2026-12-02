@@ -28,10 +28,18 @@
   const PUSH_LANDING_URL = 'https://kimjooho1980.github.io/Kims-Family-Space/';
 
   /* ---------------- 상태 ---------------- */
+  const urlMember = (function () {
+    try {
+      const m = new URLSearchParams(window.location.search).get('member');
+      const v = validMemberId(m);
+      if (v) localStorage.setItem(ME_KEY, v);
+      return v;
+    } catch (e) { return null; }
+  })();
   const now0 = new Date();
   const state = {
     tab: 'home',
-    profile: validMemberId(localStorage.getItem(ME_KEY)) || 'dad',
+    profile: urlMember || validMemberId(localStorage.getItem(ME_KEY)) || 'dad',
     names: readNames(),
     messages: [],
     events: [],
@@ -1036,8 +1044,7 @@
       '<div class="sheet-head"><h2>설정</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">✕</button></div>' +
       '<div class="sheet-body">' +
         '<h3 class="sub-h">내 프로필</h3>' +
-        '<p class="muted small">지금 <b>' + esc(me.name) + '</b> 님으로 보고 있어요. 톡과 위시보드에 이 이름으로 남습니다.</p>' +
-        '<div class="profile-bar">' + allMembers().map((m) => profileChip(m)).join('') + '</div>' +
+        '<p class="muted small">이 기기는 <b>' + me.emoji + ' ' + esc(me.name) + '</b> 전용으로 고정되어 있어요. 톡·위시·공지가 이 이름으로 올라갑니다.</p>' +
 
         '<h3 class="sub-h">가족 이름</h3>' +
         '<form id="namesForm">' + allMembers().map((m) =>
