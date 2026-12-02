@@ -30,7 +30,7 @@ window.FAMILY_HUB_CONFIG = {
     { id: 'dad',        name: '주호', role: '아빠', emoji: '👨', color: '#E86F52', soft: '#FDECE7' },
     { id: 'mom',        name: '은숙', role: '엄마', emoji: '👩', color: '#4F8A73', soft: '#E8F1EC' },
     { id: 'hyeonseong', name: '현성', role: '아들', emoji: '🧑', color: '#C98A1E', soft: '#FDF3DC' },
-    { id: 'maknae',     name: '막내', role: '딸',   emoji: '👧', color: '#7C6BC0', soft: '#EFEBFA' }
+    { id: 'maknae',     name: '현서', role: '딸',   emoji: '👧', color: '#7C6BC0', soft: '#EFEBFA' }
   ],
 
   // 가족 전체를 가리키는 표시용 구성원 (설정 화면에는 나오지 않습니다)
