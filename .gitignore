@@ -1,0 +1,7 @@
+# VAPID 개인키 — 절대 공개 저장소에 올리지 않습니다 (웹 푸시 서명용)
+.vapid.json
+
+# OS / 편집기
+.DS_Store
+Thumbs.db
+*.log

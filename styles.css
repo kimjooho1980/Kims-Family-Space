@@ -813,3 +813,55 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
   .slot-x { margin: 0; }
 }
 
+
+/* ---------------- 안 읽은 글 배지 ---------------- */
+.tabbar .nav-badge,
+.side-nav .nav-badge {
+  position: absolute;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 17px; height: 17px; padding: 0 5px;
+  border-radius: 999px;
+  background: var(--coral);
+  color: #fff;
+  font-size: 10px; font-weight: 800; line-height: 1;
+  letter-spacing: -.02em;
+  box-shadow: 0 0 0 2.5px #fff, 0 5px 12px -6px rgba(232, 111, 82, .95);
+  pointer-events: none;
+}
+.tabbar .nav-badge { top: 7px; left: 50%; margin-left: 3px; }
+.side-nav .nav-badge { position: static; margin-left: auto; box-shadow: none; }
+.tabbar button.has-unread span { filter: none; }
+
+/* ---------------- 홈 알림 안내 배너 ---------------- */
+.push-banner {
+  display: flex; align-items: center; gap: 9px;
+  margin: 0 0 13px;
+  padding: 11px 12px 11px 14px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid #F7DCD2;
+  box-shadow: 0 10px 24px -22px rgba(70, 48, 24, .55);
+}
+.push-banner p { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
+.push-banner p b { color: var(--coral-deep); }
+.push-banner .btn-primary.sm { flex: none; padding: 8px 13px; }
+.push-banner .banner-x {
+  flex: none; width: 26px; height: 26px; border-radius: 999px;
+  display: grid; place-items: center;
+  font-size: 12px; color: var(--muted);
+}
+.push-banner .banner-x:hover { background: var(--cream-2); }
+
+/* ---------------- 설정 · 푸시 알림 섹션 ---------------- */
+#pushSection .sub-h { margin-top: 22px; }
+.push-state { font-weight: 800; }
+.push-state.on { color: var(--sage); }
+.push-state.off { color: var(--muted); }
+.push-guide {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--cream-2);
+  font-size: 12px; line-height: 1.5; color: var(--ink-2);
+}
+.push-msg { margin: 9px 0 0; font-size: 12px; line-height: 1.5; color: var(--coral-deep); font-weight: 600; }

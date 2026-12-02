@@ -24,6 +24,11 @@ window.FAMILY_HUB_CONFIG = {
   // ── 새 데이터 확인 주기(ms) — Supabase 모드에서만 동작 ──
   POLL_MS: 5000,
 
+  // ── 웹 푸시 (VAPID 공개키) ──────────────────────────────
+  // 공개키는 공개해도 되는 값입니다. 개인키는 .vapid.json에만 있고
+  // .gitignore로 제외되며, Supabase Edge Function의 비밀값으로만 씁니다.
+  VAPID_PUBLIC_KEY: 'BChC2bqVttg-WXXjkRIpXZn5GhWGovuXgWaVvUhr3W3h3iJc0Q7qvJxyQL6wTAwoKF9Ew_-ZwZnOF2xx321wbsQ',
+
   // ── 가족 구성원 ──────────────────────────────────────────
   // id는 데이터에 저장되는 값이라 바꾸지 마세요. name만 바꿔도 됩니다.
   MEMBERS: [
