@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>우리 가족</title>
+  <meta name="description" content="김주호 가족의 작은 공간 — 공지, 가족 톡, 학교·학원 일정, 우리 위시보드">
+  <meta name="theme-color" content="#FAF7F2">
+  <meta name="color-scheme" content="light">
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="우리 가족">
+  <meta name="format-detection" content="telephone=no">
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- 가족 입장 암호 -->
+  <div class="gate" id="gate" hidden>
+    <div class="gate-card">
+      <img class="gate-logo" src="apple-touch-icon.png" width="74" height="74" alt="우리 가족 아이콘">
+      <h1>우리 가족</h1>
+      <p>가족만 들어올 수 있는 작은 공간이에요.<br>가족 암호를 입력해 주세요.</p>
+      <form id="gateForm" autocomplete="off">
+        <input id="pinInput" type="tel" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="8" placeholder="••••" aria-label="가족 암호">
+        <button type="submit" class="btn-primary">들어가기</button>
+      </form>
+      <p class="gate-err" id="gateErr" hidden>암호가 맞지 않아요. 다시 시도해 주세요.</p>
+      <p class="gate-foot">우리 가족만의 공간 🧡</p>
+    </div>
+  </div>
+
+  <div class="app" id="app" hidden>
+    <aside class="sidebar">
+      <div class="side-brand">
+        <img class="brand-icon" src="apple-touch-icon.png" width="40" height="40" alt="">
+        <div><strong>우리 가족</strong><small>kim family hub</small></div>
+      </div>
+      <nav class="side-nav">
+        <button type="button" data-tab="home"><span>🏠</span>홈 · 공지</button>
+        <button type="button" data-tab="chat"><span>💬</span>가족 톡</button>
+        <button type="button" data-tab="schedule"><span>📅</span>학교·학원 일정</button>
+        <button type="button" data-tab="wishes"><span>✨</span>우리 위시보드</button>
+      </nav>
+      <button type="button" class="side-me" id="sideMe" data-action="open-settings"></button>
+    </aside>
+
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-icon" src="apple-touch-icon.png" width="34" height="34" alt="">
+        <span class="brand-name">우리 가족</span>
+      </div>
+      <div class="topbar-right">
+        <span class="top-date" id="topDate"></span>
+        <button type="button" class="avatar-btn" id="topAvatar" data-action="open-settings" aria-label="내 프로필 · 설정"></button>
+      </div>
+    </header>
+
+    <main class="view" id="view"></main>
+
+    <nav class="tabbar" aria-label="주요 메뉴">
+      <button type="button" data-tab="home"><span>🏠</span>홈</button>
+      <button type="button" data-tab="chat"><span>💬</span>가족 톡</button>
+      <button type="button" data-tab="schedule"><span>📅</span>일정</button>
+      <button type="button" data-tab="wishes"><span>✨</span>위시</button>
+    </nav>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
