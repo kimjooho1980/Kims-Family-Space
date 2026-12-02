@@ -243,6 +243,17 @@ input, select, textarea { font: inherit; color: inherit; }
   padding: 6px 16px 10px; line-height: 1.6;
 }
 .demo-note b { color: var(--ink-2); }
+.demo-note.warn {
+  background: #FFF6E4;
+  border: 1px solid #F3E0BB;
+  border-radius: 18px;
+  color: #8A5A1E;
+  padding: 12px 14px;
+  text-align: left;
+  line-height: 1.65;
+}
+.demo-note.warn b { color: #7A4C12; }
+.demo-note.warn code { background: #F8EACB; }
 
 /* ---------------- 페이지 헤드 ---------------- */
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 2px 13px; }

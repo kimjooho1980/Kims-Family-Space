@@ -45,7 +45,8 @@
     selDate: ymd(now0),
     modalKind: null,
     modalWish: null,
-    booted: false
+    booted: false,
+    storageWarning: ''
   };
 
   /* ---------------- 유틸 ---------------- */
@@ -261,7 +262,13 @@
       await loadAll();
     } catch (e) {
       console.error(e);
-      toast('데이터를 불러오지 못했어요. Supabase 설정을 확인해 주세요.');
+      if (Store.mode === 'supabase') {
+        Store.useLocalFallback(e);
+        state.storageWarning = Store.error || 'Supabase에 연결하지 못했어요.';
+        try { await loadAll(); } catch (e2) { console.error(e2); }
+      } else {
+        toast('데이터를 불러오지 못했어요.');
+      }
     }
     render();
     startPolling();
@@ -409,8 +416,12 @@
       '</section>' +
 
       (Store.mode === 'local'
-        ? '<div class="demo-note">🧪 지금은 <b>데모 모드</b>예요 · 이 기기에만 저장됩니다. ' +
-          '<button type="button" class="link" data-action="open-settings">설정 보기</button></div>'
+        ? (state.storageWarning
+            ? '<div class="demo-note warn">⚠️ Supabase 테이블을 찾지 못해 <b>데모 데이터</b>로 보여드려요.<br>' +
+              'SQL Editor에서 <code>supabase_schema.sql</code>을 실행한 뒤 새로고침해 주세요. ' +
+              '<button type="button" class="link" data-action="open-settings">설정</button></div>'
+            : '<div class="demo-note">🧪 지금은 <b>데모 모드</b>예요 · 이 기기에만 저장됩니다. ' +
+              '<button type="button" class="link" data-action="open-settings">설정 보기</button></div>')
         : '');
   }
 
@@ -722,9 +733,12 @@
           '<button type="submit" class="btn-soft full">이름 저장</button></form>' +
 
         '<h3 class="sub-h">데이터</h3>' +
-        '<div class="kv"><span>저장 방식</span><b>' + (Store.mode === 'supabase' ? '가족 공유 · Supabase' : '데모 · 이 기기에만 저장') + '</b></div>' +
+        '<div class="kv"><span>저장 방식</span><b>' + (Store.mode === 'supabase' ? '가족 공유 · Supabase' : (state.storageWarning ? '데모 · Supabase 연결 오류' : '데모 · 이 기기에만 저장')) + '</b></div>' +
         (Store.mode === 'local'
-          ? '<p class="muted small">Supabase 주소와 키를 넣으면 가족 모두가 같은 내용을 실시간으로 봅니다.</p>' +
+          ? (state.storageWarning
+              ? '<p class="muted small">Supabase에 연결했지만 테이블을 찾지 못했어요. Supabase SQL Editor에서 <code>supabase_schema.sql</code>을 실행한 뒤 새로고침해 주세요.</p>' +
+                '<p class="muted small" style="opacity:.7">' + esc(String(state.storageWarning).slice(0, 180)) + '</p>'
+              : '<p class="muted small">Supabase 주소와 키를 넣으면 가족 모두가 같은 내용을 실시간으로 봅니다.</p>') +
             '<button type="button" class="btn-ghost full" data-action="reset-demo">데모 데이터 초기화</button>'
           : '<p class="muted small">가족 모두가 같은 내용을 보고 있어요. 5초마다 새 소식을 확인합니다.</p>') +
 

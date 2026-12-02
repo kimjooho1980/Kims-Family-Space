@@ -189,16 +189,25 @@
   /* ---------- 공개 API ---------- */
   const Store = {
     mode: MODE,
+    error: null,
     TABLES: TABLES,
     uid: uid,
 
     async init() {
-      if (MODE === 'local') { readDb(); return; }
+      if (this.mode === 'local') { readDb(); return; }
       await this.list('messages');
     },
 
+    /* Supabase에 연결했지만 테이블이 없거나 요청이 실패하면
+       이 기기의 데모 데이터로 계속 쓸 수 있게 전환합니다. */
+    useLocalFallback(err) {
+      this.error = String((err && err.message) || err || '');
+      this.mode = 'local';
+      readDb();
+    },
+
     async list(table) {
-      if (MODE === 'supabase') {
+      if (this.mode === 'supabase') {
         const rows = await sb(TABLE_PREFIX + table + '?select=*');
         return Array.isArray(rows) ? rows : [];
       }
@@ -207,7 +216,7 @@
     },
 
     async insert(table, row) {
-      if (MODE === 'supabase') {
+      if (this.mode === 'supabase') {
         const rows = await sb(TABLE_PREFIX + table, {
           method: 'POST',
           headers: { Prefer: 'return=representation' },
@@ -226,7 +235,7 @@
     },
 
     async update(table, id, patch) {
-      if (MODE === 'supabase') {
+      if (this.mode === 'supabase') {
         const rows = await sb(TABLE_PREFIX + table + '?id=eq.' + encodeURIComponent(id), {
           method: 'PATCH',
           headers: { Prefer: 'return=representation' },
@@ -247,7 +256,7 @@
     },
 
     async remove(table, id) {
-      if (MODE === 'supabase') {
+      if (this.mode === 'supabase') {
         await sb(TABLE_PREFIX + table + '?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
         return true;
       }

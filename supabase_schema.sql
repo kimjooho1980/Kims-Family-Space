@@ -127,6 +127,15 @@ create policy "family_all_status" on public.family_status
 create policy "family_all_academy" on public.family_academy
   for all to anon using (true) with check (true);
 
+-- anon 역할에 테이블 접근 권한 부여 (위 RLS 정책과 함께 동작합니다)
+grant usage on schema public to anon;
+grant select, insert, update, delete on public.family_messages to anon;
+grant select, insert, update, delete on public.family_events   to anon;
+grant select, insert, update, delete on public.family_wishes   to anon;
+grant select, insert, update, delete on public.family_notices  to anon;
+grant select, insert, update, delete on public.family_status   to anon;
+grant select, insert, update, delete on public.family_academy  to anon;
+
 -- ── (선택) 더 안전하게: 로그인한 가족만 접근 ────────────────
 -- Supabase Authentication 에서 가족 이메일 계정을 만든 뒤,
 -- 아래처럼 anon 정책을 지우고 authenticated 정책으로 바꾸면

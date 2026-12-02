@@ -12,6 +12,8 @@
 
 `js/config.js`에 Supabase 주소가 비어 있으면 **데모 모드**로 열립니다.
 샘플 데이터가 들어 있고, 이 브라우저(localStorage)에만 저장됩니다.
+Supabase 주소가 들어 있어도 테이블이 아직 없으면 자동으로 데모 데이터로 열리고,
+홈 아래에 “SQL을 실행해 주세요” 안내가 표시됩니다.
 
 - **기본 가족 암호: `2580`**
 - 파일을 더블클릭(`file://`)하면 암호 확인용 브라우저 보안 기능이 막혀 열리지 않습니다.
@@ -47,6 +49,8 @@ $s = "familyhub:새암호"; $h = [System.Security.Cryptography.SHA256]::Create()
 ## 3. 가족 모두와 함께 쓰기 (Supabase)
 
 ### 3-A. 5분 설정
+
+> `js/config.js`에 이미 프로젝트 주소와 anon key가 들어 있다면, 아래 2번(SQL 실행)만 하면 됩니다.
 
 1. [supabase.com](https://supabase.com)에서 새 프로젝트를 만듭니다(무료 플랜 충분).
 2. **SQL Editor**를 열고 `supabase_schema.sql` 전체를 붙여 넣고 **RUN**.
