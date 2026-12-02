@@ -135,12 +135,15 @@ preview-mobile.png    아이폰 화면 미리보기
 ### 9-A. 준비 순서
 
 1. **구독 테이블 만들기** — Supabase → SQL Editor 에서 `push_schema.sql` 실행
-2. **비밀값 넣기** — Supabase → Edge Functions → Secrets
-   - `VAPID_PUBLIC_KEY` = `js/config.js` 의 `VAPID_PUBLIC_KEY`
+2. **비밀값 넣기** — 이 폴더에서 아래 한 줄을 실행 (값은 `supabase/.env.push` 에 들어 있고, 이 파일은 깃에 올라가지 않습니다)
+   ```bash
+   supabase secrets set --env-file supabase/.env.push --project-ref ufppgvjgzbppxwnwhklk
+   ```
+   - `VAPID_PUBLIC_KEY` = `js/config.js` 의 값
    - `VAPID_PRIVATE_KEY` = `.vapid.json` 의 `privateKey` (이 컴퓨터에만 있는 값, 깃에 올리지 않음)
 3. **함수 배포**
    ```bash
-   supabase functions deploy send-push --no-verify-jwt
+   supabase functions deploy send-push --no-verify-jwt --project-ref ufppgvjgzbppxwnwhklk
    ```
    (`--no-verify-jwt` 를 붙여야 Safari 가 보내는 단순 요청도 받습니다.)
 4. **기기에서 켜기** — 아이폰은 Safari로 열고 **공유 → 홈 화면에 추가** 후,
